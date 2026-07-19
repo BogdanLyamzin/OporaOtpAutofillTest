@@ -1,0 +1,9 @@
+{
+  "name": "opora-otp-autofill-test",
+  "version": "1.0.0",
+  "description": "Vue 2 static page for testing SMS OTP autofill.",
+  "private": true,
+  "scripts": {
+    "dev": "python -m http.server 8088 --bind 0.0.0.0"
+  }
+}

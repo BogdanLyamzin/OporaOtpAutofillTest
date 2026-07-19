@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Opora OTP Autofill Test</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #f6f7f9;
+      color: #171a1f;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    [v-cloak] {
+      display: none;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+    }
+
+    main {
+      width: min(100%, 430px);
+      display: grid;
+      gap: 18px;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 26px;
+      line-height: 1.15;
+      font-weight: 720;
+    }
+
+    p {
+      margin: 0;
+      color: #59606c;
+      line-height: 1.5;
+    }
+
+    form {
+      display: grid;
+      gap: 14px;
+      padding: 18px;
+      background: #fff;
+      border: 1px solid #e2e5ea;
+      border-radius: 8px;
+      box-shadow: 0 12px 32px rgb(20 24 31 / 8%);
+    }
+
+    label {
+      font-size: 14px;
+      font-weight: 650;
+      color: #303640;
+    }
+
+    input {
+      width: 100%;
+      height: 56px;
+      border: 1px solid #c8ced8;
+      border-radius: 8px;
+      padding: 0 16px;
+      font: inherit;
+      font-size: 24px;
+      letter-spacing: 0;
+      text-align: center;
+    }
+
+    input:focus {
+      border-color: #006fd6;
+      outline: 3px solid rgb(0 111 214 / 16%);
+    }
+
+    button {
+      height: 44px;
+      border: 0;
+      border-radius: 8px;
+      background: #0b65c2;
+      color: #fff;
+      font: inherit;
+      font-weight: 650;
+    }
+
+    code, pre {
+      font-family: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+    }
+
+    pre {
+      margin: 0;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      padding: 14px;
+      background: #111827;
+      color: #f7fafc;
+      border-radius: 8px;
+      line-height: 1.45;
+    }
+
+    .status {
+      min-height: 22px;
+      color: #166534;
+      font-size: 14px;
+      font-weight: 650;
+    }
+  </style>
+</head>
+<body>
+  <main id="app" v-cloak>
+    <header>
+      <h1>Opora OTP Autofill Test</h1>
+      <p>Hostname: <code>{{ host }}</code></p>
+    </header>
+
+    <form autocomplete="on" @submit.prevent="checkCode">
+      <label for="otp">OTP code</label>
+      <input
+        id="otp"
+        ref="otpInput"
+        v-model.trim="otp"
+        name="one-time-code"
+        type="text"
+        inputmode="numeric"
+        autocomplete="one-time-code"
+        pattern="[0-9]*"
+        maxlength="6"
+        autofocus
+        @input="onCodeInput"
+      >
+      <button type="submit">Check</button>
+      <div class="status" role="status" aria-live="polite">{{ status }}</div>
+    </form>
+
+    <section>
+      <p>Send this SMS body from Postman:</p>
+      <pre>{{ smsText }}</pre>
+    </section>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/vue@2.7.16/dist/vue.min.js"></script>
+  <script>
+    new Vue({
+      el: '#app',
+      data: function () {
+        var params = new URLSearchParams(window.location.search);
+        return {
+          code: params.get('code') || '123456',
+          host: window.location.hostname || 'test-eopora.owlweb.team',
+          otp: '',
+          status: '',
+          abortController: null
+        };
+      },
+      computed: {
+        smsText: function () {
+          return 'Ваш код підтвердження: ' + this.code + '\n\n@' + this.host + ' #' + this.code;
+        }
+      },
+      mounted: function () {
+        this.$nextTick(function () {
+          this.$refs.otpInput.focus();
+        });
+        this.startWebOtp();
+      },
+      beforeDestroy: function () {
+        if (this.abortController) {
+          this.abortController.abort();
+        }
+      },
+      methods: {
+        checkCode: function () {
+          this.status = this.otp === this.code ? 'Code accepted' : 'Code does not match';
+        },
+        onCodeInput: function () {
+          this.status = this.otp.length === this.code.length ? 'Code filled' : '';
+        },
+        startWebOtp: function () {
+          if (!('OTPCredential' in window) || !window.isSecureContext) {
+            return;
+          }
+
+          this.abortController = new AbortController();
+          navigator.credentials.get({
+            otp: { transport: ['sms'] },
+            signal: this.abortController.signal
+          }).then(function (credential) {
+            if (credential && credential.code) {
+              this.otp = credential.code;
+              this.status = 'Code filled';
+            }
+          }.bind(this)).catch(function () {
+          });
+
+          window.addEventListener('pagehide', function () {
+            if (this.abortController) {
+              this.abortController.abort();
+            }
+          }.bind(this), { once: true });
+        }
+      }
+    });
+  </script>
+</body>
+</html>
